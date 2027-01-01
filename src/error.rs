@@ -6,9 +6,9 @@ pub enum DecodeError {
     InvalidGridSize,
     #[error("Invalid version")]
     InvalidVersion,
-    #[error("Format data ECC failure")]
-    DataEcc,
     #[error("ECC failure")]
+    DataEcc,
+    #[error("Format data ECC failure")]
     FormatEcc,
     #[error("Unknown data type")]
     UnkownDataType,

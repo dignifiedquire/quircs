@@ -702,6 +702,37 @@ fn decode_payload(data: &mut Data, ds: &mut Datastream) -> Result<(), DecodeErro
 impl Code {
     /// Decode a QR-code, returning the payload data.
     pub fn decode(&self) -> Result<Data, DecodeError> {
+        match self.decode_inner() {
+            Err(DecodeError::DataEcc | DecodeError::FormatEcc) => {
+                // The QR code might be mirrored. Try transposing it and
+                // decoding it again.
+                self.transpose().decode_inner()
+            }
+            result => result,
+        }
+    }
+
+    fn transpose(&self) -> Self {
+        let mut transposed_code = Code {
+            corners: self.corners,
+            size: self.size,
+            ..Default::default()
+        };
+        for y in 0..self.size {
+            for x in 0..self.size {
+                let dst_byte_offset = ((x + y * self.size) / 8) as usize;
+                let src_byte_offset = ((y + x * self.size) / 8) as usize;
+                let src_byte_mask = 1u8 << ((y + x * self.size) % 8);
+                transposed_code.cell_bitmap[dst_byte_offset] |=
+                    self.cell_bitmap[src_byte_offset] & src_byte_mask;
+            }
+        }
+        transposed_code
+    }
+
+    /// Decodes the QR code assuming the code is not mirrored/transposed.
+    /// This might return an ECC error if the code is mirrored.
+    fn decode_inner(&self) -> Result<Data, DecodeError> {
         let mut ds: Datastream = Datastream {
             raw: [0; 8896],
             data_bits: 0,
